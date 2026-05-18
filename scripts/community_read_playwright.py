@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.community_summary import summarize_community_payload
+from scripts.mcp_budget import budget_snapshot
 
 
 def pick_context(browser):
@@ -115,6 +116,19 @@ def extract_dom_content(page) -> dict[str, Any]:
     )
 
 
+def _truncate(text: str, max_chars: int | None) -> str:
+    if max_chars is None or max_chars <= 0 or len(text) <= max_chars:
+        return text
+    return text[: max_chars - 3].rstrip() + "..."
+
+
+def _slice(items: list[str], offset: int, limit: int | None) -> list[str]:
+    start = max(0, offset)
+    if limit is None or limit <= 0:
+        return items[start:]
+    return items[start : start + limit]
+
+
 def extract_parsed_jsonld(page) -> list[Any]:
     return page.evaluate(
         """
@@ -133,7 +147,14 @@ def extract_parsed_jsonld(page) -> list[Any]:
     )
 
 
-def read_article(cdp_url: str, url: str) -> dict[str, Any]:
+def read_article(
+    cdp_url: str,
+    url: str,
+    reply_offset: int = 0,
+    reply_limit: int | None = None,
+    max_body_chars: int | None = None,
+    include_raw_excerpt: bool = True,
+) -> dict[str, Any]:
     with sync_playwright() as p:
         browser = p.chromium.connect_over_cdp(cdp_url)
         context = pick_context(browser)
@@ -150,18 +171,38 @@ def read_article(cdp_url: str, url: str) -> dict[str, Any]:
             article_body = jsonld_content["article_body"]
             accepted = jsonld_content["accepted_answer"] or (dom["accepted_blocks"][0] if dom["accepted_blocks"] else "")
             primary_body = article_body or question_body
+            total_replies = len(dom["reply_bodies"])
+            visible_replies = _slice(dom["reply_bodies"], reply_offset, reply_limit)
 
             payload = {
                 "url": page.url,
                 "page_title": page.title(),
                 "page_kind": infer_page_kind(page.url),
                 "title": jsonld_content["question_or_article"] or dom["title"],
-                "question_body": question_body,
-                "article_body": article_body,
-                "primary_body": primary_body,
-                "accepted_answer": accepted,
-                "reply_snippets": dom["reply_bodies"][:5],
-                "body_excerpt": dom["body_excerpt"],
+                "question_body": _truncate(question_body, max_body_chars),
+                "article_body": _truncate(article_body, max_body_chars),
+                "primary_body": _truncate(primary_body, max_body_chars),
+                "accepted_answer": _truncate(accepted, max_body_chars),
+                "reply_snippets": [_truncate(reply, max_body_chars) for reply in visible_replies],
+                "body_excerpt": _truncate(dom["body_excerpt"], max_body_chars) if include_raw_excerpt else "",
+                "pagination": {
+                    "reply_offset": max(0, reply_offset),
+                    "reply_limit": reply_limit,
+                    "reply_count_returned": len(visible_replies),
+                    "reply_count_total": total_replies,
+                    "has_more_replies": max(0, reply_offset) + len(visible_replies) < total_replies,
+                    "include_raw_excerpt": include_raw_excerpt,
+                    "max_body_chars": max_body_chars,
+                },
+                "diagnostics": {
+                    "budget": budget_snapshot(
+                        source="community_read",
+                        reply_offset=reply_offset,
+                        reply_limit=reply_limit,
+                        max_body_chars=max_body_chars,
+                        include_raw_excerpt=include_raw_excerpt,
+                    )
+                },
             }
             payload["summary"] = summarize_community_payload(payload)
             return payload
@@ -175,11 +216,22 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="通过已打开的 Chrome/Edge 会话读取 Infineon Community 帖子或 KBA 正文。")
     parser.add_argument("url", help="Community 帖子或 KBA 链接。")
     parser.add_argument("--cdp-url", default="http://127.0.0.1:9222", help="浏览器远程调试地址。")
+    parser.add_argument("--reply-offset", type=int, default=0, help="回复摘录起始偏移。")
+    parser.add_argument("--reply-limit", type=int, help="最多返回多少条回复摘录。")
+    parser.add_argument("--max-body-chars", type=int, help="每个正文片段最大字符数。")
+    parser.add_argument("--no-raw-excerpt", action="store_true", help="不返回 body_excerpt raw 字段。")
     parser.add_argument("--json", action="store_true", help="以 JSON 输出。")
     args = parser.parse_args()
 
     try:
-        payload = read_article(args.cdp_url, args.url)
+        payload = read_article(
+            args.cdp_url,
+            args.url,
+            reply_offset=args.reply_offset,
+            reply_limit=args.reply_limit,
+            max_body_chars=args.max_body_chars,
+            include_raw_excerpt=not args.no_raw_excerpt,
+        )
     except Exception as exc:
         print(f"读取失败：{exc}", file=sys.stderr)
         return 1

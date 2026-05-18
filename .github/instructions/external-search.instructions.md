@@ -4,6 +4,7 @@ description: "Use when searching community, case, MCP, external evidence, field 
 # 外部检索与 MCP 指令
 
 - 先判断本地知识是否已足够；只有本地证据不足，或用户明确要求查 Community / Case 时，才进入外部检索。
+- 当前 workspace 的 browser-backed 外部来源包括 Community、Case、Jira RD；internal-docs 仍未接入。
 - 不要把用户原句原封不动丢进搜索框。先压缩成短 query，再扩展：
   1. **第一轮**：芯片/板卡/示例 + 主症状
   2. **第二轮**：补 ML 框架 / toolchain / memory
@@ -15,6 +16,7 @@ description: "Use when searching community, case, MCP, external evidence, field 
   3. `read`
   4. 先摘要，再决定是否改写下一轮 query
 - Community / Case 正文先摘要成：
+- Community / Case / Jira 正文先摘要成：
   - 问题
   - 现象
   - 调试过程

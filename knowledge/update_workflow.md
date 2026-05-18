@@ -69,6 +69,36 @@ Copy-Item "C:\\path\\to\\new\\example\\README.md" "docs\\readmes\\README_<New_Ex
 # 确保相关知识点已覆盖
 ```
 
+### 1.4 Investigation report 回灌
+当一次高风险排障、客户回复、Community / Case 调查或多来源调查值得沉淀时：
+
+```powershell
+# 步骤 1：先在 investigation_reports\\ 下按模板落盘报告
+# 示例：investigation_reports\\YYYYMMDD\\short-topic_investigation_report.md
+
+# 步骤 2：确认报告包含 intake、来源、证据、仲裁、缺口和回灌建议
+# 只拿到 Community / Case 时，必须保留经验性边界，不能写成官方规格
+
+# 步骤 3：经用户确认后先回灌 digest
+# - Community / KBA 经验进入 knowledge\\community_digest.md
+# - Case / Jira / internal-docs 经验进入 knowledge\\case_digest.md
+# - 保留 URL、Case 编号、issue key 和 investigation report 路径
+
+# 步骤 4：去重后再回灌可直接回答的知识页
+# - FAQ：knowledge\\faq.md
+# - 排障路径：knowledge\\troubleshooting_playbook.md
+# - 参数/版本/上下文：knowledge\\parameters_catalog.md
+
+# 步骤 5：刷新索引
+python scripts\\update_kb.py
+
+# 步骤 6：按影响范围运行回归
+python scripts\\evaluate_retrieval.py --write-report
+python scripts\\evaluate_grounded_answer.py --write-report
+# 如果改动影响 Community / Case 检索规则，再运行：
+# python run_mcp_regression.py
+```
+
 ---
 
 ## 2. 周度维护任务

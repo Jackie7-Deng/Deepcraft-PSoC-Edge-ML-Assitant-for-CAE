@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.search_utils import normalize_external_search_query, score_community_result, score_result_set_quality  # noqa: E402
+from scripts.mcp_budget import budget_snapshot  # noqa: E402
 
 
 JSON_ENDPOINT_MARKERS = ("coveo", "search/v2", "rest/search")
@@ -348,6 +349,7 @@ def run_search(cdp_url: str, query: str, limit: int, base_url: str) -> dict[str,
                     "result_count": len(enriched_results),
                     "result_quality_score": quality,
                     "stop_reason": stop_reason,
+                    "budget": budget_snapshot(source="community", limit=limit, max_queries=1),
                 },
             }
         finally:

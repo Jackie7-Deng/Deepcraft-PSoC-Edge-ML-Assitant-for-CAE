@@ -76,13 +76,13 @@ def build_command(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Launch a dedicated Chrome/Edge session for future MCP browser automation."
+        description="Launch a dedicated Edge CDP session for future MCP browser automation."
     )
     parser.add_argument(
         "--browser",
         choices=["auto", "chrome", "edge"],
-        default="auto",
-        help="Preferred browser family.",
+        default="edge",
+        help="Preferred browser family. Default is Edge because this workspace standardizes browser-backed MCP on Edge CDP.",
     )
     parser.add_argument(
         "--browser-path",

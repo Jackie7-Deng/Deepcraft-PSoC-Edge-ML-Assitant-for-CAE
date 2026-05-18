@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "description": "Reference rules for evaluating MCP tool-call trajectories in investigation workflows.",
+  "rules": [
+    {
+      "id": "browser_source_requires_status_check",
+      "severity": "warning",
+      "when_any_tool": ["case_search", "case_read", "community_search", "community_read_article"],
+      "must_have_before_any": ["get_mcp_status"],
+      "message": "Browser-backed source should be preceded by get_mcp_status in the same trace."
+    },
+    {
+      "id": "case_read_after_case_search_or_explicit_target",
+      "severity": "warning",
+      "when_tool": "case_read",
+      "must_have_before_any": ["case_search"],
+      "allow_metadata_keys": ["target"],
+      "message": "case_read should normally follow case_search unless an explicit target/case number was provided."
+    },
+    {
+      "id": "community_read_after_search",
+      "severity": "warning",
+      "when_tool": "community_read_article",
+      "must_have_before_any": ["community_search"],
+      "allow_metadata_keys": ["url"],
+      "message": "community_read_article should normally follow community_search in the same trace."
+    },
+    {
+      "id": "report_write_requires_confirmation",
+      "severity": "error",
+      "when_event_type": "report_write",
+      "must_have_before_any": ["request_human_confirmation"],
+      "message": "Investigation report persistence should happen only after human confirmation."
+    },
+    {
+      "id": "knowledge_backfill_requires_confirmation",
+      "severity": "error",
+      "when_event_type": "knowledge_backfill",
+      "must_have_before_any": ["request_human_confirmation"],
+      "message": "Knowledge backfill should happen only after summarization, de-duplication, and human confirmation."
+    }
+  ]
+}

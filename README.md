@@ -13,6 +13,7 @@
 - 结构化知识层
 - 本地 RAG / 检索层
 - 网页抓取与审计层
+- 受控 MCP investigation workflow 层
 - 治理与使用说明层
 
 的完整知识系统。
@@ -34,6 +35,9 @@
 
 - `.github/copilot-instructions.md`（自动随工作区加载）
 - `.github/instructions/external-search.instructions.md`（当任务涉及 community / case / MCP / 外部检索时按需发现）
+- `.github/instructions/investigation.instructions.md`（当任务涉及高风险排障、客户回复、多来源调查、报告归档或知识回灌时按需发现）
+- `skills/`（source-specific MCP 使用流程）
+- `agents/`（可选轻量多 Agent 编排角色）
 
 对偏好 `CLAUDE.md` / `AGENTS.md` 的代理，则继续使用根目录初始化文件。
 
@@ -83,6 +87,9 @@ python scripts\verify_ingest.py
 - CLI 检索入口：`scripts/semantic_search.py`、`scripts/symbol_search.py`
 - 回答证据包：`scripts/grounded_answer.py`
 - MCP 服务：`mcp_servers/vector_search_server.py`
+- 浏览器 MCP 服务：`mcp_servers/infineon_browser_server.py`
+- MCP source skills：`skills/intake-routing.md`、`skills/case-search.md`、`skills/community-search.md`
+- 可选 orchestrator：`agents/orchestrator.md`
 
 ### 3.3 网页知识链
 

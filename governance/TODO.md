@@ -1,6 +1,24 @@
 # TODO
 
-**当前轮目标**: 根据升级版模板补齐治理/回归底座，融合新增 memory 文档，并增强、测试 PSoC Edge MCP 搜索链。
+**当前轮目标**: 基于增强版模板，增量补强 investigation workflow、MCP 取证纪律、调查报告持久化与知识回灌闭环。
+
+## 本轮执行清单：Investigation Workflow Upgrade
+
+- [x] Step 1: 将本次渐进式升级任务纳入本 TODO，作为执行状态源
+- [x] Step 2: 新增专项 investigation instructions，定义 intake gating、source selection、MCP_BLOCKED、stop report、report/backfill 规则
+- [x] Step 3: 增强 retrieval / agent 规则，统一 MCP evidence collection 字段、citation format 与 Jira 未接入边界
+- [x] Step 4: 新增轻量 investigation report 归档说明和报告模板，并挂到 document map
+- [x] Step 5: 补强多来源 evidence arbitration 输出规范
+- [x] Step 6: 建立 investigation report -> digest / FAQ / playbook / params 的 knowledge backfill 闭环
+- [x] Step 7: 完成一致性检查并更新本清单状态
+
+## 本轮执行清单：MCP 综合能力增强
+
+- [x] Step 1: 新增 Layer B source-specific skills 与可选轻量 agents
+- [x] Step 2: 增强 investigation / retrieval 规则：source selection、health check、evidence quote、dated report
+- [x] Step 3: 小幅增强 `mcp_servers/infineon_browser_server.py`：status / access stats / blocked source stubs
+- [x] Step 4: 更新 MCP README、document map、case digest、knowledge backfill 与 investigation regression
+- [x] Step 5: 运行最小验证，确认未破坏现有 Python MCP server / Playwright 脚本
 
 ## 已完成
 

@@ -5,11 +5,12 @@ from typing import Iterable
 
 
 STOPWORDS = {
-    "the", "a", "an", "and", "or", "for", "to", "of", "in", "on", "with",
+    "the", "a", "an", "and", "or", "for", "to", "of", "in", "on", "with", "by",
     "regarding", "issue", "issues", "problem", "question", "help", "support",
     "current", "search", "community", "case", "system", "please", "about",
     "related", "relevant", "need", "this", "that", "project", "example",
     "using", "use", "from", "into",
+    "jql", "text", "summary", "description", "comment", "order", "updated", "created", "desc", "asc",
 }
 
 GENERIC_QUERY_MARKERS = {

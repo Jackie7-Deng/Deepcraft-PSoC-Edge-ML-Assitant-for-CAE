@@ -52,4 +52,5 @@
 
 - 对 Copilot 来说，本文件是首选的工作区初始化入口
 - 如果任务是外部检索 / MCP / community / case，请继续匹配 `.github/instructions/` 下的专项 instructions
+- 如果任务是高风险排障、客户回复、多来源调查、Case/Community 取证归档或知识回灌，请优先匹配 `.github/instructions/investigation.instructions.md`
 - Copilot 会在对话开始后的首个请求中自动携带这些工作区指令，但不会在你还没发消息前主动“开口”

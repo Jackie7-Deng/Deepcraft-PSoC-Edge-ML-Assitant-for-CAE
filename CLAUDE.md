@@ -49,6 +49,14 @@
 5. Community / Case 只作为补充现场证据，不作为官方规格来源
 6. 高风险结论优先整理证据包
 
+## 5.1 Investigation / MCP 取证纪律
+
+- 高风险排障、客户回复、多来源调查、Community / Case 取证，需要先写清：任务类型、平台 / 版本边界、允许使用的来源。
+- MCP / 外部证据必须记录实际 query、已读 URL / Case target、stop reason、最佳证据和缺口。
+- 当前仓库已接入 Jira RD 搜索/读取；若用户要求查 Jira，可使用 Jira RD。若遇到未登录或项目无权限，必须明确写 `MCP_BLOCKED:jira:not_logged_in` 或 `MCP_BLOCKED:jira:permission_required`；Jira DC / iTrack / GCCT 仍不能声称已查。
+- 多来源结论必须区分一致点、冲突点、缺口和置信度；Community / Case 不能覆盖官方 PDF / README / 源码。
+- 高价值调查应落盘到 `investigation_reports/`，再按治理规则决定是否回灌 `community_digest.md`、FAQ、排障或参数表。
+
 ## 6. 快速入口
 
 | 需求 | 优先查看 |

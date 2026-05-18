@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.case_summary import summarize_case_payload
+from scripts.mcp_budget import budget_snapshot
 from scripts.search_utils import build_case_query_variants, normalize_external_search_query, score_case_result
 
 
@@ -540,6 +541,19 @@ def parse_discussion_messages(panel_text: str) -> list[dict[str, str]]:
     return messages
 
 
+def _truncate(text: str, max_chars: int | None) -> str:
+    if max_chars is None or max_chars <= 0 or len(text) <= max_chars:
+        return text
+    return text[: max_chars - 3].rstrip() + "..."
+
+
+def _slice_messages(messages: list[dict[str, str]], offset: int, limit: int | None) -> list[dict[str, str]]:
+    start = max(0, offset)
+    if limit is None or limit <= 0:
+        return messages[start:]
+    return messages[start : start + limit]
+
+
 def read_case(
     cdp_url: str,
     base_url: str,
@@ -547,6 +561,10 @@ def read_case(
     target: str | None,
     query: str | None,
     pick: int,
+    message_offset: int = 0,
+    message_limit: int | None = None,
+    max_body_chars: int | None = None,
+    include_raw_text: bool = True,
 ) -> dict[str, Any]:
     query = normalize_external_search_query(query)
     with sync_playwright() as p:
@@ -577,6 +595,8 @@ def read_case(
             except Exception as exc:
                 discussion_error = str(exc)
 
+            total_messages = len(discussion_messages)
+            visible_messages = _slice_messages(discussion_messages, message_offset, message_limit)
             payload = {
                 "matched_by": resolved.get("matched_by", ""),
                 "search_query": resolved.get("search_query", ""),
@@ -590,12 +610,30 @@ def read_case(
                 "contact": resolved.get("contact", ""),
                 "account_location": resolved.get("account_location", ""),
                 "external_reference_number": resolved.get("external_reference_number", ""),
-                "description": description or resolved.get("description", ""),
-                "summary_text": summary_text,
+                "description": _truncate(description or resolved.get("description", ""), max_body_chars),
+                "summary_text": _truncate(summary_text, max_body_chars),
                 "discussion_events": discussion_events,
                 "discussion_error": discussion_error,
-                "discussion_text": discussion_text,
-                "discussion_messages": discussion_messages,
+                "discussion_text": _truncate(discussion_text, max_body_chars) if include_raw_text else "",
+                "discussion_messages": visible_messages,
+                "pagination": {
+                    "message_offset": max(0, message_offset),
+                    "message_limit": message_limit,
+                    "message_count_returned": len(visible_messages),
+                    "message_count_total": total_messages,
+                    "has_more_messages": max(0, message_offset) + len(visible_messages) < total_messages,
+                    "include_raw_text": include_raw_text,
+                    "max_body_chars": max_body_chars,
+                },
+                "diagnostics": {
+                    "budget": budget_snapshot(
+                        source="case_read",
+                        message_offset=message_offset,
+                        message_limit=message_limit,
+                        max_body_chars=max_body_chars,
+                        include_raw_text=include_raw_text,
+                    )
+                },
             }
             payload["summary"] = summarize_case_payload(payload)
             return payload
@@ -616,6 +654,10 @@ def main() -> int:
     parser.add_argument("--cdp-url", default=DEFAULT_CDP_URL, help="浏览器远程调试地址。")
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="Case 系统域名。")
     parser.add_argument("--app-id", default=DEFAULT_APP_ID, help="Dynamics appid。")
+    parser.add_argument("--message-offset", type=int, default=0, help="Discussion message 起始偏移。")
+    parser.add_argument("--message-limit", type=int, help="最多返回多少条 Discussion message。")
+    parser.add_argument("--max-body-chars", type=int, help="正文/Discussion raw text 最大字符数。")
+    parser.add_argument("--no-raw-text", action="store_true", help="不返回 discussion_text raw 字段，只返回摘要和分页 message。")
     parser.add_argument("--json", action="store_true", help="以 JSON 输出。")
     args = parser.parse_args()
 
@@ -627,6 +669,10 @@ def main() -> int:
             target=args.target,
             query=args.query,
             pick=args.pick,
+            message_offset=args.message_offset,
+            message_limit=args.message_limit,
+            max_body_chars=args.max_body_chars,
+            include_raw_text=not args.no_raw_text,
         )
     except Exception as exc:
         print(f"读取失败：{exc}", file=sys.stderr)

@@ -87,6 +87,23 @@
 - 摘要与去重
 - 更新 FAQ / digest / 索引
 
+### 2.6 企业取证扩展层（可选）
+
+当助手需要访问私有 case 系统、内部 Jira、内部知识门户等企业系统时，再增加这一层。
+
+它不替代本地知识库，而是在本地证据不足、风险较高、或用户明确要求外部取证时启动：
+
+- intake gate：先确认任务类型、产品/版本边界、允许使用的外部来源
+- source selection：用户显式选择 `case / jira / community / internal-docs` 等来源
+- MCP/browser automation：通过已登录真实浏览器访问企业系统
+- source specialists：不同来源使用不同搜索与抽取规则
+- evidence arbitration：对多来源证据评分、标冲突、标缺口
+- investigation report：高价值调查落盘，后续再回灌 FAQ / playbook / digest
+
+默认原则：
+
+> **本地知识优先；证据不足或需要企业系统取证时，再受控升级到 MCP / 外部调查。**
+
 ---
 
 ## 3. 一定要保留两级知识
@@ -122,10 +139,28 @@ project/
     copilot-instructions.md
     instructions/
        external-search.instructions.md
+       investigation.instructions.md
  CLAUDE.md
  AGENTS.md
   prompts/
      main.md
+     investigation.md
+  agents/
+     orchestrator.md
+     knowledge-agent.md
+     case-agent.md
+     jira-agent.md
+     community-agent.md
+     evidence-arbitrator.md
+  skills/
+     intake-routing.md
+     knowledge-retrieval.md
+     case-search.md
+     jira-investigation.md
+     community-search.md
+     evidence-summarization.md
+     report-generation.md
+     knowledge-backfill.md
   knowledge/
      overview.md
     source_inventory.md
@@ -134,6 +169,9 @@ project/
     troubleshooting_playbook.md
     parameters_catalog.md
      community_digest.md
+    case_digest.md
+    evidence_scoring.md
+    retrieval_strategy.md
  governance/
     TODO.md
     issues_log.md
@@ -142,9 +180,19 @@ project/
     mcp_regression_suite.json
     mcp_observability.md
     rag_regression.md
+    investigation_regression.md
   docs/
   indexes/
+    chunk_schema.md
   ingest/
+    pending_evidence/
+    pending_backfill/
+  evidence_archive/
+    raw/
+    summarized/
+  investigation_reports/
+    YYYYMMDD/
+  mcp_servers/
   scripts/
 ```
 
@@ -155,10 +203,15 @@ project/
 - `CLAUDE.md`：canonical init doc
 - `AGENTS.md`：兼容其他支持 open standard / agent hierarchy 的客户端
 - `prompts/main.md`：手动入口
+- `agents/`：可选多 Agent 角色定义，例如 orchestrator、source specialist、evidence arbitrator
+- `skills/`：可复用任务手册，规定某类检索/取证/摘要/回灌如何执行
 - `knowledge/*.md`：面向回答的二级知识层
 - `governance/`：治理、回归、问题登记、训练过程产物，建议集中放置，避免根目录越堆越乱
 - `indexes/`：检索索引
 - `ingest/`：新资料缓冲区
+- `evidence_archive/`：外部取证原文、摘要、JSONL 日志等一级证据缓存
+- `investigation_reports/`：高价值外部调查报告，通常按日期归档
+- `mcp_servers/`：可选 MCP server 或浏览器自动化封装
 - `scripts/`：初始化、增量更新、验证脚本
 
 补一句实战原则：
@@ -288,6 +341,30 @@ project/
 一句话：
 
 > **是否需要 MCP Server，不取决于有没有外部网站，而取决于Agent 是否要被授权直接、稳定、可控地访问它。**
+
+### 6.3.1 MCP 外部取证的前置门控
+
+一旦外部系统是私有系统或登录态系统，不要让 Agent 自动切换来源。先做 intake：
+
+1. 确认任务类型：普通问答、排障、客户回复、case 调查、Jira 调查
+2. 确认产品 / 版本 / 平台边界
+3. 让用户显式选择外部来源：`case-system`、`jira`、`community`、`internal-docs`
+4. 只运行用户选择的来源
+5. 对每个 MCP 来源先做健康检查 / 登录态检查
+
+如果 MCP 不可用，不要静默降级到模型记忆或公开搜索。返回明确阻塞状态：
+
+```text
+MCP_BLOCKED:<source>:<reason>
+```
+
+示例：
+
+- `MCP_BLOCKED:case-system:not_logged_in`
+- `MCP_BLOCKED:jira:server_unavailable`
+- `MCP_BLOCKED:internal-docs:permission_denied`
+
+这条规则的目的不是让系统更保守，而是防止“取证失败”被伪装成“已经查证”。
 
 ### 6.4 实用建议
 
@@ -561,6 +638,35 @@ DOM 漂移、搜索变慢、提取稀疏，这些问题如果只靠临时记忆�
 
 > **轻量多代理的第一步，通常不是 orchestration framework，而是固定管线 + 仲裁器。**
 
+### 6.13.1 可选 source-specialist 多 Agent
+
+当一个问题需要同时查本地知识、case、Jira、community、内部文档时，可以再升级为轻量多 Agent。
+
+推荐角色：
+
+- `orchestrator`：读取 intake，确认来源范围，调度各 specialist，合并结果
+- `knowledge-agent`：只查本地 `knowledge/`、`indexes/`、源码和文档
+- `case-agent`：查私有 case 系统，抽取 case metadata、客户原文、工程师原文
+- `jira-agent`：查 Jira issue、comments、linked issues、fix version、commit/PR 链接
+- `community-agent`：查外部 community / KBA，做 search -> select -> read -> summarize
+- `evidence-arbitrator`：对候选证据评分，标冲突，指出缺失信息
+
+并行原则：
+
+- 本地知识检索可以先跑
+- 多个外部来源彼此独立时可以并行
+- 如果某个来源输出会决定下游 query（例如 case 中提到 Jira key），下游串行跟进
+
+orchestrator 的合并输出至少包含：
+
+- intake summary
+- findings by source
+- exact evidence / quote / URL
+- conflict and consistency check
+- confidence level
+- missing information
+- answer or report-ready conclusion
+
 ### 6.14 外部检索稳定性 = 回归集 + 可观测 + stop rules
 
 external search 稳不稳定，往往不取决于“脚本能不能打开页面”，而取决于：
@@ -705,6 +811,8 @@ external search 稳不稳定，往往不取决于“脚本能不能打开页面�
 【Evidence】
 - path:line
 - document#page
+- external URL / issue key / case number
+- verbatim quote（外部证据尽量保留原文）
 - 【Inference】如果是推断，必须显式标注
 
 【Explanation / Steps】
@@ -715,6 +823,10 @@ external search 稳不稳定，往往不取决于“脚本能不能打开页面�
 
 【Missing Information】
 如果信息不足，明确还需要什么。
+
+【Report / Backfill】（可选）
+- investigation report path
+- 是否建议回灌 FAQ / playbook / digest
 ```
 
 ---
@@ -758,6 +870,7 @@ external search 稳不稳定，往往不取决于“脚本能不能打开页面�
 - `init/update/verify` 脚本
 - 轻量 RAG：本地 chunk index + search 脚本（可选，知识库太小时不需要）
 - 更细的专题知识文档
+- `skills/`：把知识检索、外部搜索、证据摘要、报告生成写成可复用任务手册
 - 浏览器驱动的 community / case 搜索原型
 - 搜索关键词扩展层
 - 外部结果摘要层
@@ -770,6 +883,9 @@ external search 稳不稳定，往往不取决于“脚本能不能打开页面�
 - 向量检索
 - 手动触发的外部搜索模式
 - 私有系统接入能力
+- `agents/`：orchestrator + source specialists + evidence arbitrator
+- `mcp_servers/`：封装真实浏览器会话、登录态复用、企业系统搜索与读取
+- `evidence_archive/` 与 `investigation_reports/`：保存外部取证和调查报告
 - 增量吸收与去重策略
 - 高频问题经验回灌机制
 
@@ -840,15 +956,19 @@ external search 稳不稳定，往往不取决于“脚本能不能打开页面�
 
 ### 13.2 MCP / 外部搜索底座
 
-- `mcp_servers/infineon_browser_server.py`
-- `scripts/community_search_playwright.py`
-- `scripts/community_read_playwright.py`
-- `scripts/case_search_playwright.py`
-- `scripts/case_read_playwright.py`
+- `mcp_servers/browser_server.py`
+- `scripts/community_search.py`
+- `scripts/community_read.py`
+- `scripts/case_search.py`
+- `scripts/case_read.py`
 - `scripts/case_summary.py`
+- `scripts/jira_search.py`
+- `scripts/jira_read.py`
 - `scripts/search_utils.py`
-- `scripts/launch_infineon_mcp_browser.py`
+- `scripts/launch_mcp_browser.py`
 - `.vscode/mcp.json`
+
+这些文件名是推荐形态，实际迁移时以旧项目真实存在的脚本为准。优先复用“浏览器会话、搜索、读取、摘要、日志、回归”的方法，不要复用旧项目的产品假设。
 
 ### 13.3 轻量 RAG 底座
 

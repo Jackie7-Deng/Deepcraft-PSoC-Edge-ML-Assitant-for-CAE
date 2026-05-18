@@ -40,3 +40,11 @@
 - 默认走 `search -> select -> read -> summarize`
 - 关键词先做压缩与扩展，不直接照抄用户原句
 - 若问题属于本机 ModusToolbox 安装 / 工具路径，再看 `C:\Users\DengJi\ModusToolbox\`
+
+## Investigation / MCP 取证约束
+
+- 高风险排障、客户回复、多来源调查或需要外部取证时，先确认任务类型、平台 / 版本边界、允许来源。
+- 每个外部来源必须保留实际 query、已读 URL / Case target、stop reason、最佳证据和仍缺信息。
+- 当前仓库已接入 Jira RD 搜索/读取；用户要求 Jira 时可走 Jira RD。若未登录或项目无权限，返回 `MCP_BLOCKED:jira:not_logged_in` 或 `MCP_BLOCKED:jira:permission_required`；Jira DC / iTrack / GCCT 仍未接入。
+- 多来源结论必须显式写一致点、冲突点、缺口和置信度；Community / Case 不能覆盖官方规格。
+- 可复用调查应落盘到 `investigation_reports/`，再按知识治理流程决定是否回灌。

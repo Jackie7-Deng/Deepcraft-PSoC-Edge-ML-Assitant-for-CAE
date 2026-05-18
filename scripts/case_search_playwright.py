@@ -21,15 +21,19 @@ from scripts.search_utils import (
     score_case_result,
     score_result_set_quality,
 )
+from scripts.mcp_budget import (
+    EARLY_STOP_QUALITY,
+    EARLY_STOP_RESULTS,
+    SEARCH_TIME_BUDGET_SEC,
+    STALE_QUERY_LIMIT,
+    budget_snapshot,
+    per_query_limit as calculate_per_query_limit,
+)
 
 
 DEFAULT_CDP_URL = "http://127.0.0.1:9222"
 DEFAULT_APP_ID = "4d4c3d73-64de-ec11-bb3c-002248810ede"
 DEFAULT_BASE_URL = "https://ifxcasemanagement.crm4.dynamics.com"
-SEARCH_TIME_BUDGET_SEC = 75
-STALE_QUERY_LIMIT = 2
-EARLY_STOP_QUALITY = 0.72
-EARLY_STOP_RESULTS = 3
 SEARCH_INPUT_SELECTORS = [
     "input[placeholder='Search']",
     "input[title='Search']",
@@ -336,7 +340,7 @@ def run_search(
     query_errors: list[dict[str, str]] = []
     stale_queries = 0
 
-    per_query_limit = max(limit, min(limit * 2, 6))
+    per_query_limit = calculate_per_query_limit(limit, cap=6)
 
     for variant in queries_tried:
         if time.perf_counter() - started >= SEARCH_TIME_BUDGET_SEC:
@@ -420,9 +424,12 @@ def run_search(
             "stop_reason": stop_reason,
             "query_errors": query_errors,
             "original_input": original_input,
-            "search_time_budget_sec": SEARCH_TIME_BUDGET_SEC,
-            "stale_query_limit": STALE_QUERY_LIMIT,
-            "early_stop_quality": EARLY_STOP_QUALITY,
+            "budget": budget_snapshot(
+                source="case",
+                limit=limit,
+                max_queries=max_queries,
+                per_query_limit=per_query_limit,
+            ),
         },
     }
 

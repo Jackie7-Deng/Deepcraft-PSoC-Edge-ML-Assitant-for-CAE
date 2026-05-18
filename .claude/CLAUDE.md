@@ -49,6 +49,14 @@
 6. 证据不足时，先说明缺口；必要时要求提问者补充分析资料，再给最小验证步骤
 7. 对高风险结论、客户回复或需要严格引用的问题，优先使用 `scripts\grounded_answer.py` / MCP `grounded_answer` 组织证据包
 
+## 5.1 Investigation / MCP 取证纪律
+
+- 高风险排障、客户回复、多来源调查或外部取证，先确认任务类型、平台 / 版本边界、允许来源。
+- MCP / 外部证据必须记录实际 query、已读 URL / Case target、stop reason、最佳证据和缺口。
+- 当前仓库已接入 Jira RD 搜索/读取；用户要求 Jira 时可使用 Jira RD。若未登录或项目无权限，写 `MCP_BLOCKED:jira:not_logged_in` 或 `MCP_BLOCKED:jira:permission_required`；Jira DC / iTrack / GCCT 仍未接入。
+- 多来源结论必须区分一致点、冲突点、缺口和置信度；Community / Case 不能覆盖官方 PDF / README / 源码。
+- 可复用调查应落盘到 `investigation_reports/`，再按治理规则决定是否回灌。
+
 ## 6. 快速入口
 
 | 需求 | 优先查看 |

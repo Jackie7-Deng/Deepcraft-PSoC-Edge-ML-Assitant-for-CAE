@@ -2,6 +2,7 @@
 *.tmp
 *.temp
 temp_*.txt
+temp/
 
 # IDE and editor files
 .vscode/

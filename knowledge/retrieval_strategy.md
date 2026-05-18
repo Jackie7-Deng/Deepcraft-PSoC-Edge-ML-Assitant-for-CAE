@@ -125,8 +125,67 @@
 
 ## 10. 与 MCP 的配合边界
 
-- `.vscode/mcp.json` 负责把浏览器型 MCP Server 接入当前工作区。
-- `mcp_servers/infineon_browser_server.py` 负责统一暴露 Community / Case 工具。
+- Layer A 是通用 MCP / browser tools：`mcp_servers/infineon_browser_server.py`、`mcp_servers/vector_search_server.py`、Playwright search/read 脚本和 regression runner。
+- Layer B 是 source-specific skills：`skills/intake-routing.md`、`skills/community-search.md`、`skills/case-search.md`、`skills/jira-investigation.md`、`skills/internal-docs-search.md` 等。
+- `mcp_servers/infineon_browser_server.py` 负责统一暴露 Community / Case 工具，并对未接入来源返回明确 blocked 状态。
 - `scripts/community_search_playwright.py` 继续保留网络层拦截方案（`page.on("response")`），避免退回脆弱的 DOM 解析。
 - 如果外部搜索不可用，应先记录障碍，再回退到本地知识与已沉淀的 `community_digest.md`。
 - 若问题已经落到本机 ModusToolbox 安装或 pack 状态，可按需进入 `C:\Users\DengJi\ModusToolbox\`，但默认不要把该路径当作全量知识库。
+
+## 11. Investigation intake 与来源选择
+
+当问题属于高风险排障、客户回复、多来源调查或用户明确要求外部取证时，先记录一个最小 intake：
+
+- 任务类型：普通问答 / 排障 / 客户回复 / Community 调查 / Case 调查 / 多来源调查
+- 平台边界：`PSoC Edge E8x`、`PSoC 6 / CY8CKIT-062S2-AI`，或未知
+- 版本与上下文：ModusToolbox、DEEPCRAFT、Imagimob、MTBML、板卡、示例名、OS
+- 允许来源：本地知识、官方 PDF / README / 源码、Community、Case、Jira RD
+- 期望输出：direct answer / investigation report / customer reply / knowledge backfill
+- 不可用来源：`internal-docs`；Jira 仅 Jira RD 已接入。若用户要求其他 Jira 环境，不得声称已查；若 Jira RD 会话或权限不足，返回 `MCP_BLOCKED:jira:not_logged_in` 或 `MCP_BLOCKED:jira:permission_required`
+
+不要自动扩大外部来源范围。Community / Case 只在本地证据不足、需要现场经验、或用户明确要求时触发。除非用户已经明确指定来源，否则启动外部 MCP 前必须先确认 source selection。
+
+## 11.1 MCP health / session check
+
+外部 source 执行前必须检查：
+
+- MCP server 状态：优先调用 `get_mcp_status`
+- CDP 状态：确认 `http://127.0.0.1:9222/json/version` 可用
+- Case 登录态：若落到登录页，返回 `MCP_BLOCKED:case:not_logged_in`
+- Community 浏览器态：若 CDP 不可用，返回 `MCP_BLOCKED:community:browser_session_unavailable`
+
+不得把 MCP / 登录态失败写成“未找到资料”。
+
+## 12. MCP evidence collection 记录字段
+
+每次 Community / Case 外部取证，最终回答或调查报告至少保留：
+
+| 字段 | 说明 |
+|------|------|
+| `source` | `community` 或 `case` |
+| `query_variants` | 实际送入搜索的压缩 query |
+| `selected_results` | 选中的标题、URL / Case 编号、选择理由 |
+| `read_targets` | 实际读取的 URL / Case target |
+| `stop_reason` | `results_found`、`empty_results`、`query_errors_only`、`runner_exception`、`no_new_evidence`、`timeout_budget` |
+| `best_evidence` | 可引用的原文、摘要、URL、Case 编号 |
+| `verbatim_quote` | 外部证据原文，英文可附中文解释或翻译 |
+| `relevance` | 为什么该证据匹配当前问题 |
+| `limitation` | 适用边界、未读到的内容、仍不确定的点 |
+| `missing_information` | 仍缺的日志、版本、复现步骤、命令输出 |
+
+如果 MCP 不可用，不要把失败包装成“无相关结果”。必须返回：
+
+```text
+MCP_BLOCKED:<source>:<reason>
+```
+
+## 13. External citation format
+
+- 本地 Markdown / 源码：`path:start_line-end_line`
+- 本地 PDF：`path#page-N`
+- 网页镜像：`ingest/html/<file>.md:start_line-end_line`
+- Community：`Community:<title> <URL>`
+- Case：`Case:<case_number_or_target>`
+- 推断：必须标注 `【推断/经验】`
+
+若只拿到 Community / Case 现场经验，结论必须写清“这是经验性证据，不是官方规格”。关键规格结论仍需回到官方 PDF、README 或源码。
